@@ -10,24 +10,12 @@ public class UpgradeOption
     public Action apply;
 }
 
-// 레벨업 선택지를 만들어 주는 곳.
-// 새 무기/새 능력치를 추가하려면 아래 목록에 한 줄씩 추가하세요.
+// 스테이지 안에서 레벨업할 때 고르는 능력치.
+// 무기는 상점에서 사고 장착하므로 여기에는 능력치만 있어요.
+// 스테이지가 끝나면 사라지는 효과라 상점 강화보다 작게 잡았습니다.
+// 새 능력치를 추가하려면 아래 목록에 한 줄씩 추가하세요.
 public static class UpgradeSystem
 {
-    class WeaponDef
-    {
-        public Type type;
-        public string name;
-        public string newDescription;
-    }
-
-    static readonly WeaponDef[] Weapons =
-    {
-        new WeaponDef { type = typeof(MagicBolt),   name = "마법 화살",     newDescription = "가장 가까운 적에게 화살을 자동 발사" },
-        new WeaponDef { type = typeof(OrbitBlades), name = "회전 칼날",     newDescription = "주위를 도는 칼날이 닿는 적을 벱니다" },
-        new WeaponDef { type = typeof(HolyAura),    name = "성스러운 오라", newDescription = "주변의 모든 적에게 지속 피해" },
-    };
-
     class PassiveDef
     {
         public string id;
@@ -39,18 +27,17 @@ public static class UpgradeSystem
 
     static readonly PassiveDef[] Passives =
     {
-        new PassiveDef { id = "might",  name = "힘",        description = "모든 무기 피해 +15%",     maxStacks = 5, apply = p => p.damageMultiplier += 0.15f },
-        new PassiveDef { id = "haste",  name = "속사",      description = "무기 재사용 시간 -8%",    maxStacks = 5, apply = p => p.cooldownMultiplier *= 0.92f },
-        new PassiveDef { id = "boots",  name = "신발",      description = "이동 속도 +10%",          maxStacks = 5, apply = p => p.moveSpeed *= 1.1f },
-        new PassiveDef { id = "heart",  name = "심장",      description = "최대 체력 +20, 체력 20 회복", maxStacks = 5, apply = p => { p.maxHp += 20f; p.Heal(20f); } },
-        new PassiveDef { id = "magnet", name = "자석",      description = "보석 줍기 범위 +30%",      maxStacks = 5, apply = p => p.pickupRadius *= 1.3f },
-        new PassiveDef { id = "area",   name = "확장",      description = "무기 범위/크기 +10%",       maxStacks = 5, apply = p => p.areaMultiplier += 0.1f },
-        new PassiveDef { id = "multi",  name = "분신술",    description = "투사체 +1",               maxStacks = 2, apply = p => p.extraProjectiles += 1 },
-        new PassiveDef { id = "armor",  name = "갑옷",      description = "받는 피해 -1",            maxStacks = 5, apply = p => p.armor += 1f },
-        new PassiveDef { id = "regen",  name = "재생",      description = "초당 체력 0.3 회복",       maxStacks = 5, apply = p => p.regen += 0.3f },
+        new PassiveDef { id = "might",  name = "세척력",       description = "모든 무기 세척력 +8%",   maxStacks = 5, apply = p => p.damageMultiplier += 0.08f },
+        new PassiveDef { id = "haste",  name = "빠른 손놀림",  description = "무기 재사용 시간 -5%",   maxStacks = 5, apply = p => p.cooldownMultiplier *= 0.95f },
+        new PassiveDef { id = "boots",  name = "미끄럼 신발",  description = "이동 속도 +6%",          maxStacks = 5, apply = p => p.moveSpeed *= 1.06f },
+        new PassiveDef { id = "heart",  name = "튼튼함",       description = "최대 체력 +10, 체력 10 회복", maxStacks = 5, apply = p => { p.maxHp += 10f; p.Heal(10f); } },
+        new PassiveDef { id = "magnet", name = "흡수 스펀지",  description = "보석 줍기 범위 +20%",     maxStacks = 5, apply = p => p.pickupRadius *= 1.2f },
+        new PassiveDef { id = "area",   name = "넓은 물줄기",  description = "무기 범위/크기 +6%",      maxStacks = 5, apply = p => p.areaMultiplier += 0.06f },
+        new PassiveDef { id = "armor",  name = "방수 앞치마",  description = "받는 피해 -1",           maxStacks = 3, apply = p => p.armor += 1f },
+        new PassiveDef { id = "regen",  name = "상쾌함",       description = "초당 체력 0.2 회복",      maxStacks = 5, apply = p => p.regen += 0.2f },
     };
 
-    // 이번 판에서 각 능력치를 몇 번 골랐는지
+    // 이번 스테이지에서 각 능력치를 몇 번 골랐는지
     static readonly Dictionary<string, int> passiveStacks = new Dictionary<string, int>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -63,31 +50,6 @@ public static class UpgradeSystem
     public static List<UpgradeOption> Roll(Player player, int count)
     {
         var pool = new List<UpgradeOption>();
-
-        foreach (var def in Weapons)
-        {
-            var owned = player.GetComponent(def.type) as Weapon;
-            if (owned == null)
-            {
-                var d = def;
-                pool.Add(new UpgradeOption
-                {
-                    title = $"<color=#ffd75e>새 무기</color>  {d.name}",
-                    description = d.newDescription,
-                    apply = () => player.gameObject.AddComponent(d.type),
-                });
-            }
-            else if (!owned.IsMaxLevel)
-            {
-                var w = owned;
-                pool.Add(new UpgradeOption
-                {
-                    title = $"{w.DisplayName}  Lv {w.level + 1}",
-                    description = w.NextLevelDescription,
-                    apply = () => w.LevelUp(),
-                });
-            }
-        }
 
         foreach (var def in Passives)
         {

@@ -22,6 +22,11 @@ public class Player : MonoBehaviour
     public float areaMultiplier = 1f;
     public int extraProjectiles = 0;
 
+    [Header("영구 강화로 올라감 (MetaProgress)")]
+    public float xpMultiplier = 1f;   // 얻는 경험치 배율
+    public int revives = 0;           // 남은 부활 횟수
+    public int extraChoices = 0;      // 레벨업 선택지 추가 개수
+
     public Vector2 FacingDir { get; private set; } = Vector2.right;
     public bool IsDead => hp <= 0f;
 
@@ -67,11 +72,35 @@ public class Player : MonoBehaviour
         amount = Mathf.Max(1f, amount - armor);
         hp -= amount;
         hurtFlash = 0.12f;
+        Juice.OnPlayerHurt(this, amount);
         if (hp <= 0f)
         {
+            if (revives > 0)
+            {
+                Revive();
+                return;
+            }
             hp = 0f;
             rb.linearVelocity = Vector2.zero;
         }
+    }
+
+    // 부활: 체력 절반으로 일어나면서 주변 적을 밀어내고 피해를 줌
+    void Revive()
+    {
+        revives--;
+        hp = maxHp * 0.5f;
+        const float radius = 6f;
+        for (int i = Enemy.All.Count - 1; i >= 0; i--)
+        {
+            var e = Enemy.All[i];
+            if (e == null || e.IsDead) continue;
+            Vector2 away = e.transform.position - transform.position;
+            if (away.sqrMagnitude > radius * radius) continue;
+            e.Push(away.normalized * 14f);
+            e.TakeDamage(40f, away);
+        }
+        Juice.OnPlayerRevived(this);
     }
 
     public void Heal(float amount)

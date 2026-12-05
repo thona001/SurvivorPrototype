@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 적 한 마리. 플레이어를 쫓아가고, 닿으면 피해를 줍니다.
+// 더러운 적 한 마리. 플레이어를 쫓아가고, 닿으면 피해를 줍니다.
+// 물에 맞을수록 색이 깨끗해지고, 다 씻기면 웃으면서 사라집니다(WashedFx).
 [RequireComponent(typeof(Rigidbody2D))]
 public class Enemy : MonoBehaviour
 {
@@ -13,14 +14,17 @@ public class Enemy : MonoBehaviour
     public float speed;
     public float damage;
     public float xpValue;
+    public int goldValue;
     public bool isBoss;
 
     public bool IsDead { get; private set; }
     public float Radius => transform.localScale.x * 0.5f;
+    public Color BaseColor => cleanColor;
 
     Rigidbody2D rb;
     SpriteRenderer sr;
-    Color baseColor;
+    Color dirtyColor, cleanColor;
+    readonly List<SpriteRenderer> dirtSpots = new List<SpriteRenderer>();
     float hitFlash;
     float attackCooldown;
     Vector2 knockback;
@@ -31,7 +35,7 @@ public class Enemy : MonoBehaviour
     void OnEnable() => All.Add(this);
     void OnDisable() => All.Remove(this);
 
-    public void Init(EnemyType type, float hpMultiplier)
+    public void Init(EnemyType type, float hpMultiplier, float xpMultiplier)
     {
         rb = GetComponent<Rigidbody2D>();
         sr = GetComponent<SpriteRenderer>();
@@ -39,10 +43,21 @@ public class Enemy : MonoBehaviour
         hp = maxHp;
         speed = type.speed;
         damage = type.damage;
-        xpValue = type.xp;
+        xpValue = type.xp * xpMultiplier;
+        goldValue = type.gold;
         isBoss = type.isBoss;
-        baseColor = type.color;
-        sr.color = baseColor;
+        cleanColor = type.color;
+        dirtyColor = type.dirtyColor;
+        sr.color = dirtyColor;
+
+        // 때 얼룩 (씻길수록 옅어짐)
+        int spots = Random.Range(2, 4);
+        for (int i = 0; i < spots; i++)
+        {
+            var spot = SpriteFactory.CreateSpriteObject("Dirt", SpriteFactory.Circle, new Color(0.18f, 0.13f, 0.08f, 0.55f), Random.Range(0.22f, 0.34f), sr.sortingOrder + 1, transform);
+            spot.transform.localPosition = Random.insideUnitCircle * 0.28f;
+            dirtSpots.Add(spot);
+        }
     }
 
     void FixedUpdate()
@@ -63,8 +78,11 @@ public class Enemy : MonoBehaviour
     {
         if (IsDead) return;
 
+        // 씻긴 정도에 따라 더러운 색 → 깨끗한 색
+        float clean = 1f - Mathf.Clamp01(hp / maxHp);
         hitFlash -= Time.deltaTime;
-        sr.color = hitFlash > 0f ? Color.white : baseColor;
+        sr.color = hitFlash > 0f ? new Color(0.85f, 0.95f, 1f) : Color.Lerp(dirtyColor, cleanColor, clean * 0.8f);
+        foreach (var s in dirtSpots) s.color = new Color(0.18f, 0.13f, 0.08f, 0.55f * (1f - clean));
 
         var gm = GameManager.Instance;
         if (gm == null || gm.Player == null) return;
@@ -92,16 +110,26 @@ public class Enemy : MonoBehaviour
     {
         if (IsDead) return;
         hp -= amount;
-        hitFlash = 0.08f;
+        hitFlash = 0.06f;
         if (!isBoss) knockback = hitDirection.normalized * 4f;
+        Juice.OnEnemyHit(this, amount, hitDirection);
         if (hp <= 0f) Die();
     }
 
+    // 강하게 밀려나기 (보스도 밀림)
+    public void Push(Vector2 velocity)
+    {
+        knockback = velocity;
+    }
+
+    // 다 씻김: 웃으면서 사라짐
     void Die()
     {
         IsDead = true;
         XpGem.Spawn(transform.position, xpValue);
-        if (GameManager.Instance != null) GameManager.Instance.OnEnemyKilled(this);
+        if (GameManager.Instance != null) GameManager.Instance.OnEnemyWashed(this);
+        Juice.OnEnemyKilled(this);
+        WashedFx.Spawn(transform.position, sr.sprite, cleanColor, transform.localScale.x);
         Destroy(gameObject);
     }
 

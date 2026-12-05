@@ -1,30 +1,17 @@
 using UnityEngine;
 
-// 성스러운 오라: 플레이어 주변 원 안의 모든 적에게 주기적으로 피해.
-public class HolyAura : Weapon
+// 스프링클러: 플레이어 주변 원 안의 모든 적에게 주기적으로 물을 뿌립니다.
+// 단계별 효과 설명은 Catalog.Weapons 에 있어요 (아래 OnLevelUp 과 맞춰 주세요).
+public class Sprinkler : Weapon
 {
-    public override string DisplayName => "성스러운 오라";
+    public override string DisplayName => "스프링클러";
 
     float damage = 4f;
     float radius = 1.6f;
     float tickInterval = 0.5f;
     float timer;
+    float pulse; // 물 뿌릴 때 원이 살짝 커짐
     SpriteRenderer visual;
-
-    public override string NextLevelDescription
-    {
-        get
-        {
-            switch (level + 1)
-            {
-                case 2: return "범위 +20%";
-                case 3: return "피해 +3";
-                case 4: return "범위 +20%, 피해 간격 -20%";
-                case 5: return "피해 +4";
-                default: return "";
-            }
-        }
-    }
 
     protected override void OnLevelUp()
     {
@@ -39,7 +26,7 @@ public class HolyAura : Weapon
 
     void Start()
     {
-        visual = SpriteFactory.CreateSpriteObject("AuraVisual", SpriteFactory.Circle, new Color(1f, 0.95f, 0.5f, 0.18f), 1f, 1);
+        visual = SpriteFactory.CreateSpriteObject("SprinklerVisual", SpriteFactory.Circle, new Color(0.5f, 0.8f, 1f, 0.16f), 1f, 1);
     }
 
     void Update()
@@ -49,12 +36,15 @@ public class HolyAura : Weapon
         if (!CanAct) return;
 
         float r = radius * player.areaMultiplier;
+        pulse = Mathf.MoveTowards(pulse, 0f, Time.deltaTime * 4f);
         visual.transform.position = player.transform.position;
-        visual.transform.localScale = Vector3.one * r * 2f;
+        visual.transform.localScale = Vector3.one * r * 2f * (1f + 0.06f * pulse);
+        visual.color = new Color(0.5f, 0.8f, 1f, 0.16f + 0.12f * pulse);
 
         timer -= Time.deltaTime;
         if (timer > 0f) return;
         timer = tickInterval * player.cooldownMultiplier;
+        pulse = 1f;
 
         Vector2 center = player.transform.position;
         var enemies = Enemy.All;

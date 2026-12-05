@@ -1,30 +1,16 @@
 using UnityEngine;
 
-// 마법 화살: 가장 가까운 적을 향해 자동으로 발사.
-public class MagicBolt : Weapon
+// 물총: 가장 가까운 더러운 적에게 물줄기를 자동으로 쏩니다.
+// 단계별 효과 설명은 Catalog.Weapons 에 있어요 (아래 OnLevelUp 과 맞춰 주세요).
+public class WaterGun : Weapon
 {
-    public override string DisplayName => "마법 화살";
+    public override string DisplayName => "물총";
 
     float baseDamage = 10f;
-    float baseCooldown = 1.0f;
+    float baseCooldown = 0.9f;
     int baseCount = 1;
     int pierce = 0;
     float timer;
-
-    public override string NextLevelDescription
-    {
-        get
-        {
-            switch (level + 1)
-            {
-                case 2: return "화살 +1발";
-                case 3: return "피해 +5";
-                case 4: return "적 1마리 관통";
-                case 5: return "화살 +1발, 발사 속도 +20%";
-                default: return "";
-            }
-        }
-    }
 
     protected override void OnLevelUp()
     {
@@ -61,7 +47,7 @@ public class MagicBolt : Weapon
         for (int i = 0; i < count; i++)
         {
             Vector2 dir = Quaternion.Euler(0f, 0f, start + spread * i) * aim;
-            Projectile.Spawn(origin, dir, 11f, baseDamage * player.damageMultiplier, pierce, 0.3f * player.areaMultiplier, new Color(0.75f, 0.9f, 1f));
+            Projectile.Spawn(origin, dir, 12f, baseDamage * player.damageMultiplier, pierce, 0.3f * player.areaMultiplier, new Color(0.55f, 0.85f, 1f));
         }
     }
 }
